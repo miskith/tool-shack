@@ -76,12 +76,12 @@
     "test:pack": "node scripts/pack-smoke.mjs"
   },
   "devDependencies": {
-    "@rslib/core": "^1.0.1",
-    "@rslint/core": "^0.9.3",
-    "happy-dom": "^20.14.5",
-    "oxfmt": "^0.73.0",
+    "@rslib/core": "^1.1.0",
+    "@rslint/core": "^0.10.1",
+    "happy-dom": "^21.0.4",
+    "oxfmt": "^0.80.0",
     "typedoc": "^0.28.20",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.1"
+    "vitest": "^5.1.2"
   }
 }
