@@ -37,44 +37,84 @@
   "types": "dist/esm/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/esm/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.cjs"
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.cts",
+        "default": "./dist/cjs/index.cjs"
+      }
     },
     "./browser": {
-      "types": "./dist/esm/browser/index.d.ts",
-      "import": "./dist/esm/browser/index.js",
-      "require": "./dist/cjs/browser/index.cjs"
+      "import": {
+        "types": "./dist/esm/browser/index.d.ts",
+        "default": "./dist/esm/browser/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/browser/index.d.cts",
+        "default": "./dist/cjs/browser/index.cjs"
+      }
     },
     "./dateTime": {
-      "types": "./dist/esm/dateTime/index.d.ts",
-      "import": "./dist/esm/dateTime/index.js",
-      "require": "./dist/cjs/dateTime/index.cjs"
+      "import": {
+        "types": "./dist/esm/dateTime/index.d.ts",
+        "default": "./dist/esm/dateTime/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/dateTime/index.d.cts",
+        "default": "./dist/cjs/dateTime/index.cjs"
+      }
     },
     "./dom": {
-      "types": "./dist/esm/dom/index.d.ts",
-      "import": "./dist/esm/dom/index.js",
-      "require": "./dist/cjs/dom/index.cjs"
+      "import": {
+        "types": "./dist/esm/dom/index.d.ts",
+        "default": "./dist/esm/dom/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/dom/index.d.cts",
+        "default": "./dist/cjs/dom/index.cjs"
+      }
     },
     "./general": {
-      "types": "./dist/esm/general/index.d.ts",
-      "import": "./dist/esm/general/index.js",
-      "require": "./dist/cjs/general/index.cjs"
+      "import": {
+        "types": "./dist/esm/general/index.d.ts",
+        "default": "./dist/esm/general/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/general/index.d.cts",
+        "default": "./dist/cjs/general/index.cjs"
+      }
     },
     "./schedule": {
-      "types": "./dist/esm/schedule/index.d.ts",
-      "import": "./dist/esm/schedule/index.js",
-      "require": "./dist/cjs/schedule/index.cjs"
+      "import": {
+        "types": "./dist/esm/schedule/index.d.ts",
+        "default": "./dist/esm/schedule/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/schedule/index.d.cts",
+        "default": "./dist/cjs/schedule/index.cjs"
+      }
     },
     "./storage": {
-      "types": "./dist/esm/storage/index.d.ts",
-      "import": "./dist/esm/storage/index.js",
-      "require": "./dist/cjs/storage/index.cjs"
+      "import": {
+        "types": "./dist/esm/storage/index.d.ts",
+        "default": "./dist/esm/storage/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/storage/index.d.cts",
+        "default": "./dist/cjs/storage/index.cjs"
+      }
     },
     "./string": {
-      "types": "./dist/esm/string/index.d.ts",
-      "import": "./dist/esm/string/index.js",
-      "require": "./dist/cjs/string/index.cjs"
+      "import": {
+        "types": "./dist/esm/string/index.d.ts",
+        "default": "./dist/esm/string/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/string/index.d.cts",
+        "default": "./dist/cjs/string/index.cjs"
+      }
     }
   },
   "files": [
