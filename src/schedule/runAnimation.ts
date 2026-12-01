@@ -7,15 +7,19 @@ import type { IAnimationControls } from './interfaces/runAnimation.js';
  * @param autoStart If animation should start right away or just return callbacks
  * @returns Callbacks to start animation (startAnimation) and stop animation (stopAnimation)
  */
-export const runAnimation = (callback: () => void, autoStart = true): IAnimationControls => {
+export const runAnimation = (
+  callback: (timestamp: DOMHighResTimeStamp) => void,
+  autoStart = true,
+): IAnimationControls => {
   let isRunning = false;
   let requestedAnimationFrame: number | null = null;
 
   const runAnimation = (): void => {
-    requestedAnimationFrame = requestAnimationFrame((): void => {
-      callback.call(this);
+    requestedAnimationFrame = requestAnimationFrame((timestamp: DOMHighResTimeStamp): void => {
+      requestedAnimationFrame = null;
+      callback(timestamp);
 
-      if (isRunning) {
+      if (isRunning && requestedAnimationFrame === null) {
         runAnimation();
       }
     });
@@ -39,6 +43,7 @@ export const runAnimation = (callback: () => void, autoStart = true): IAnimation
 
     if (requestedAnimationFrame !== null) {
       cancelAnimationFrame(requestedAnimationFrame);
+      requestedAnimationFrame = null;
     }
   };
 

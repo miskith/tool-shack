@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0] - 2026-12-01
+
+### Added
+
+- `setCookie` supports `maxAge` and `partitioned` (CHIPS) options
+
+### Changed
+
+- `unescapeHTML` is now runtime-agnostic and decodes `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;`, and numeric/hex character references without requiring a DOM
+- `dateAsIso` throws `RangeError` on `Invalid Date` and zero-pads years to 4 digits
+
+### Fixed
+
+- `randomCryptoString` uses rejection sampling to eliminate modulo bias and guards empty charsets and non-positive lengths
+- `runAsync` awaits returned promises, handles `DataCloneError` rejections, and revokes Blob URLs on completion or error
+- `downloadFile` defers `URL.revokeObjectURL` for Safari/WebKit compatibility
+- `isEqual` rejects cross-type `Date`/`RegExp` vs object comparisons and treats `Invalid Date` consistently via `Object.is`
+- `pick` uses `Object.hasOwn` to avoid copying inherited prototype properties
+- `addAsyncEventListener`, `addClickOutsideListener`, `addEventListener`, and `createElement` guard non-Element/Node targets, skip prototype-chain keys, and safely ignore `undefined`/`null` entries
+- `getCookie` falls back to the raw value on malformed percent-encoding instead of throwing `URIError`
+- `setCookie` rejects `;` and CRLF injection in `path`/`domain` and non-finite `maxAge` values
+- `runAnimation` forwards the `DOMHighResTimeStamp` argument, resets the frame ID on stop, and avoids duplicate scheduling on re-entrant restarts
+- `isSameDay` returns `false` for `Invalid Date` inputs
+
 ## [1.1.2] - 2026-09-22
 
 ### Added

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { debounce, retry, runAnimation, sleep, throttle } from '../src/schedule/index.js';
+import { debounce, retry, runAnimation, runAsync, sleep, throttle } from '../src/schedule/index.js';
 
 describe('schedule utilities', () => {
   beforeEach(() => {
@@ -142,27 +142,246 @@ describe('schedule utilities', () => {
   });
 
   describe('runAnimation', () => {
-    it('starts animation loop and allows stopping', () => {
+    it('starts animation loop, forwards timestamp, and allows stopping cleanly', () => {
       let rafCount = 0;
-      vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => {
+      const queuedCallbacks = new Map<number, FrameRequestCallback>();
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
         rafCount++;
+        queuedCallbacks.set(rafCount, cb);
+        return rafCount;
+      });
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        queuedCallbacks.delete(id);
+      });
+
+      try {
+        const fn = vi.fn();
+        const { stopAnimation, startAnimation } = runAnimation(fn, true);
+
+        expect(rafSpy).toHaveBeenCalledTimes(1);
+
+        // Execute first frame
+        queuedCallbacks.get(1)?.(16.5);
+        expect(fn).toHaveBeenCalledWith(16.5);
+        expect(rafSpy).toHaveBeenCalledTimes(2);
+
+        stopAnimation();
+        expect(cancelSpy).toHaveBeenCalledWith(2);
+
+        // Stopping again is a no-op
+        stopAnimation();
+        expect(cancelSpy).toHaveBeenCalledTimes(1);
+
+        // Start again
+        startAnimation();
+        expect(rafSpy).toHaveBeenCalledTimes(3);
+
+        stopAnimation();
+      } finally {
+        rafSpy.mockRestore();
+        cancelSpy.mockRestore();
+      }
+    });
+
+    it('does not schedule another frame or cancel current frame if stopped inside callback', () => {
+      let queuedCallback: FrameRequestCallback | null = null;
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        queuedCallback = cb;
+        return 1;
+      });
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+      try {
+        const controls = runAnimation(() => {
+          controls.stopAnimation();
+        }, true);
+
+        queuedCallback?.(32);
+        expect(rafSpy).toHaveBeenCalledTimes(1);
+        expect(cancelSpy).not.toHaveBeenCalled();
+      } finally {
+        rafSpy.mockRestore();
+        cancelSpy.mockRestore();
+      }
+    });
+
+    it('does not schedule duplicate frames if restarted inside callback', () => {
+      let rafCount = 0;
+      const queuedCallbacks = new Map<number, FrameRequestCallback>();
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        rafCount++;
+        queuedCallbacks.set(rafCount, cb);
         return rafCount;
       });
       const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
 
-      const fn = vi.fn();
-      const { stopAnimation, startAnimation } = runAnimation(fn, true);
+      try {
+        const controls = runAnimation(() => {
+          controls.stopAnimation();
+          controls.startAnimation();
+        }, true);
 
-      expect(window.requestAnimationFrame).toHaveBeenCalled();
+        queuedCallbacks.get(1)?.(16);
+        expect(rafSpy).toHaveBeenCalledTimes(2);
 
-      stopAnimation();
-      expect(cancelSpy).toHaveBeenCalled();
+        controls.stopAnimation();
+        expect(cancelSpy).toHaveBeenCalledWith(2);
+      } finally {
+        rafSpy.mockRestore();
+        cancelSpy.mockRestore();
+      }
+    });
+  });
 
-      // Start again
-      startAnimation();
-      expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
+  describe('runAsync', () => {
+    it('runs sync and async callbacks, awaits promises, and revokes the Blob URL', async () => {
+      const blobs = new Map<string, Blob>();
+      const createObjectURLMock = vi.fn((blob: Blob) => {
+        const url = `blob:worker-${blobs.size + 1}`;
+        blobs.set(url, blob);
+        return url;
+      });
+      const revokeObjectURLMock = vi.fn();
+      const terminateSpy = vi.fn();
 
-      stopAnimation();
+      class MockWorker {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onerror: ((event: ErrorEvent) => void) | null = null;
+        onmessageerror: ((event: MessageEvent) => void) | null = null;
+
+        constructor(url: string) {
+          const blob = blobs.get(url);
+          if (!blob) {
+            throw new Error('Missing blob');
+          }
+
+          void blob.text().then((source) => {
+            const postMessage = (data: unknown): void => {
+              this.onmessage?.({ data } as MessageEvent);
+            };
+            const runner = new Function('postMessage', source) as (
+              postMessage: (data: unknown) => void,
+            ) => void;
+            runner(postMessage);
+          });
+        }
+
+        terminate(): void {
+          terminateSpy();
+        }
+      }
+
+      vi.stubGlobal('Worker', MockWorker);
+      const originalCreate = URL.createObjectURL;
+      const originalRevoke = URL.revokeObjectURL;
+      URL.createObjectURL = createObjectURLMock;
+      URL.revokeObjectURL = revokeObjectURLMock;
+
+      try {
+        const syncResult = await runAsync(() => 21 * 2);
+        expect(syncResult).toBe(42);
+        expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:worker-1');
+        expect(terminateSpy).toHaveBeenCalledTimes(1);
+
+        const asyncResult = await runAsync(async () => Promise.resolve('async-ok'));
+        expect(asyncResult).toBe('async-ok');
+        expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:worker-2');
+        expect(terminateSpy).toHaveBeenCalledTimes(2);
+
+        await expect(
+          runAsync(async () => {
+            throw new Error('boom');
+          }),
+        ).rejects.toThrow('boom');
+        expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:worker-3');
+        expect(terminateSpy).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.unstubAllGlobals();
+        URL.createObjectURL = originalCreate;
+        URL.revokeObjectURL = originalRevoke;
+      }
+    });
+
+    it('rejects and cleans up if posting a non-cloneable result throws DataCloneError', async () => {
+      const blobs = new Map<string, Blob>();
+      const createObjectURLMock = vi.fn((blob: Blob) => {
+        const url = `blob:worker-clone-${blobs.size + 1}`;
+        blobs.set(url, blob);
+        return url;
+      });
+      const revokeObjectURLMock = vi.fn();
+      const terminateSpy = vi.fn();
+
+      class CloningMockWorker {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onerror: ((event: ErrorEvent) => void) | null = null;
+        onmessageerror: ((event: MessageEvent) => void) | null = null;
+
+        constructor(url: string) {
+          const blob = blobs.get(url);
+          if (!blob) {
+            throw new Error('Missing blob');
+          }
+
+          void blob.text().then((source) => {
+            const postMessage = (data: unknown): void => {
+              const cloned = structuredClone(data);
+              this.onmessage?.({ data: cloned } as MessageEvent);
+            };
+            const runner = new Function('postMessage', source) as (
+              postMessage: (data: unknown) => void,
+            ) => void;
+            runner(postMessage);
+          });
+        }
+
+        terminate(): void {
+          terminateSpy();
+        }
+      }
+
+      vi.stubGlobal('Worker', CloningMockWorker);
+      const originalCreate = URL.createObjectURL;
+      const originalRevoke = URL.revokeObjectURL;
+      URL.createObjectURL = createObjectURLMock;
+      URL.revokeObjectURL = revokeObjectURLMock;
+
+      try {
+        await expect(runAsync(() => () => 123)).rejects.toThrow();
+        expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:worker-clone-1');
+        expect(terminateSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.unstubAllGlobals();
+        URL.createObjectURL = originalCreate;
+        URL.revokeObjectURL = originalRevoke;
+      }
+    });
+
+    it('revokes the Blob URL if Worker construction throws', async () => {
+      const createObjectURLMock = vi.fn().mockReturnValue('blob:worker-fail');
+      const revokeObjectURLMock = vi.fn();
+
+      vi.stubGlobal(
+        'Worker',
+        class {
+          constructor() {
+            throw new Error('Worker blocked');
+          }
+        },
+      );
+      const originalCreate = URL.createObjectURL;
+      const originalRevoke = URL.revokeObjectURL;
+      URL.createObjectURL = createObjectURLMock;
+      URL.revokeObjectURL = revokeObjectURLMock;
+
+      try {
+        await expect(runAsync(() => 1)).rejects.toThrow('Worker blocked');
+        expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:worker-fail');
+      } finally {
+        vi.unstubAllGlobals();
+        URL.createObjectURL = originalCreate;
+        URL.revokeObjectURL = originalRevoke;
+      }
     });
   });
 });

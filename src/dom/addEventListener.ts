@@ -21,10 +21,12 @@ export const addEventListener = (
   ) as HTMLElement[];
 
   elementList.forEach((targetElement: HTMLElement) => {
-    for (const eventName in listeners) {
-      const functionList = (
-        listeners[eventName] instanceof Array ? listeners[eventName] : [listeners[eventName]]
-      ) as EventListenerOrEventListenerObject[];
+    for (const [eventName, rawListeners] of Object.entries(listeners)) {
+      if (!rawListeners) {
+        continue;
+      }
+
+      const functionList = Array.isArray(rawListeners) ? rawListeners : [rawListeners];
 
       functionList.forEach((listener: EventListenerOrEventListenerObject) =>
         targetElement.addEventListener(eventName, listener),

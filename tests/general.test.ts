@@ -181,6 +181,14 @@ describe('general utilities', () => {
       expect(pick(user, [])).toEqual({});
       expect(pick({}, ['id' as never])).toEqual({});
     });
+
+    it('does not leak inherited prototype properties', () => {
+      const proto = { inherited: 'secret' };
+      const obj = Object.create(proto) as Record<string, unknown>;
+      obj.own = 'visible';
+
+      expect(pick(obj, ['own', 'inherited', 'toString'])).toEqual({ own: 'visible' });
+    });
   });
 
   describe('unique', () => {
@@ -221,9 +229,15 @@ describe('general utilities', () => {
     it('compares Dates and RegExps', () => {
       expect(isEqual(new Date(2026, 0, 1), new Date(2026, 0, 1))).toBe(true);
       expect(isEqual(new Date(2026, 0, 1), new Date(2025, 0, 1))).toBe(false);
+      expect(isEqual(new Date(Number.NaN), new Date(Number.NaN))).toBe(true);
+      expect(isEqual(new Date(Number.NaN), new Date(0))).toBe(false);
+      expect(isEqual(new Date(0), {})).toBe(false);
+      expect(isEqual({}, new Date(0))).toBe(false);
 
       expect(isEqual(/abc/g, /abc/g)).toBe(true);
       expect(isEqual(/abc/g, /abc/i)).toBe(false);
+      expect(isEqual(/abc/g, {})).toBe(false);
+      expect(isEqual({}, /abc/g)).toBe(false);
     });
 
     it('deeply compares nested objects and arrays', () => {

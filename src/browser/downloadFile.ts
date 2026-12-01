@@ -20,8 +20,10 @@ export const downloadFile = (
   tempLink.style.display = 'none';
 
   document.body.appendChild(tempLink);
-  tempLink.click();
-  document.body.removeChild(tempLink);
-
-  URL.revokeObjectURL(url);
+  try {
+    tempLink.click();
+  } finally {
+    document.body.removeChild(tempLink);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
 };

@@ -7,12 +7,17 @@
  * @returns Local ISO-like string with timezone offset
  */
 export const dateAsIso = (date: Date): string => {
+  if (Number.isNaN(date.getTime())) {
+    throw new RangeError('Invalid Date');
+  }
+
   const timezoneOffset = date.getTimezoneOffset();
+  const year = date.getFullYear();
+  const formattedYear =
+    year < 0 ? `-${`${Math.abs(year)}`.padStart(4, '0')}` : `${year}`.padStart(4, '0');
 
   let isoFormat = '';
-  isoFormat += `${date.getFullYear()}-${padNumber(date.getMonth() + 1)}-${padNumber(
-    date.getDate(),
-  )}`;
+  isoFormat += `${formattedYear}-${padNumber(date.getMonth() + 1)}-${padNumber(date.getDate())}`;
   isoFormat += `T${padNumber(date.getHours())}:${padNumber(date.getMinutes())}:${padNumber(
     date.getSeconds(),
   )}`;
