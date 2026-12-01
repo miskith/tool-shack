@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `unescapeHTML` is now runtime-agnostic and decodes `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;`, and numeric/hex character references without requiring a DOM
 - `dateAsIso` throws `RangeError` on `Invalid Date` and zero-pads years to 4 digits
+- `getElementOffset` uses `window.scrollY` / `window.scrollX` instead of deprecated `pageYOffset` / `pageXOffset`
+- `isTouchSupported` uses `navigator.maxTouchPoints > 0` instead of deprecated `DocumentTouch`
+- `detectOS` checks `navigator.userAgentData?.platform` when available and detects iPadOS 13+ via `navigator.maxTouchPoints`
 
 ### Fixed
 

@@ -1,5 +1,9 @@
 import type { TOSName } from './interfaces/detectOS.js';
 
+type TNavigatorWithUAData = Navigator & {
+  userAgentData?: { platform?: string };
+};
+
 /**
  * Detect user operating system from browser environment
  *
@@ -8,6 +12,27 @@ import type { TOSName } from './interfaces/detectOS.js';
 export const detectOS = (): TOSName => {
   if (typeof navigator === 'undefined') {
     return 'unknown';
+  }
+
+  const maxTouchPoints = navigator.maxTouchPoints ?? 0;
+  const platform = (navigator as TNavigatorWithUAData).userAgentData?.platform?.toLowerCase();
+
+  if (platform) {
+    if (platform === 'ios') {
+      return 'ios';
+    }
+    if (platform === 'android') {
+      return 'android';
+    }
+    if (platform === 'macos') {
+      return maxTouchPoints > 1 ? 'ios' : 'macos';
+    }
+    if (platform === 'windows') {
+      return 'windows';
+    }
+    if (platform === 'linux') {
+      return 'linux';
+    }
   }
 
   const userAgent = navigator.userAgent.toLowerCase();
@@ -19,7 +44,7 @@ export const detectOS = (): TOSName => {
     return 'android';
   }
   if (/macintosh|mac os x/.test(userAgent)) {
-    return 'macos';
+    return maxTouchPoints > 1 ? 'ios' : 'macos';
   }
   if (/windows|win32|win64/.test(userAgent)) {
     return 'windows';

@@ -303,8 +303,11 @@ describe('dom utilities', () => {
   });
 
   describe('getElementOffset', () => {
-    it('computes offset using bounding client rect and page offset', () => {
+    it('computes offset using bounding client rect and window scroll position', () => {
       const el = document.createElement('div');
+      Object.defineProperty(window, 'scrollY', { value: 120, configurable: true });
+      Object.defineProperty(window, 'scrollX', { value: 40, configurable: true });
+
       vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
         top: 50,
         left: 30,
@@ -318,8 +321,11 @@ describe('dom utilities', () => {
       });
 
       const offset = getElementOffset(el);
-      expect(offset.top).toBe(50);
-      expect(offset.left).toBe(30);
+      expect(offset.top).toBe(170);
+      expect(offset.left).toBe(70);
+
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+      Object.defineProperty(window, 'scrollX', { value: 0, configurable: true });
     });
   });
 
