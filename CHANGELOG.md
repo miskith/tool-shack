@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `setCookie` rejects `;` and CRLF injection in `path`/`domain` and non-finite `maxAge` values
 - `runAnimation` forwards the `DOMHighResTimeStamp` argument, resets the frame ID on stop, and avoids duplicate scheduling on re-entrant restarts
 - `isSameDay` returns `false` for `Invalid Date` inputs
+- Dual-package CJS type resolution now emits `.d.cts` declarations and nests `"types"` under `"import"` and `"require"` export conditions
 
 ## [1.1.2] - 2026-09-22
 

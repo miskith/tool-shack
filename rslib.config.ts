@@ -14,6 +14,9 @@ export default defineConfig({
     },
     {
       format: 'cjs',
+      dts: {
+        autoExtension: true,
+      },
       source: {
         entry: {
           index: './src/index.ts',

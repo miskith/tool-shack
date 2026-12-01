@@ -118,6 +118,22 @@ void slug;
 `,
   );
   writeFileSync(
+    join(consumerDir, 'check-types.cts'),
+    `import { clamp, escapeHTML } from 'tool-shack';
+import { createElement } from 'tool-shack/dom';
+import { slugify } from 'tool-shack/string';
+
+const clamped: number = clamp(1, 0, 2);
+const escaped: string = escapeHTML('<');
+const element: HTMLDivElement = createElement('div');
+const slug: string = slugify('Hello World!');
+void clamped;
+void escaped;
+void element;
+void slug;
+`,
+  );
+  writeFileSync(
     join(consumerDir, 'tsconfig.json'),
     `${JSON.stringify(
       {
@@ -128,7 +144,7 @@ void slug;
           noEmit: true,
           types: [],
         },
-        files: ['check-types.ts'],
+        files: ['check-types.ts', 'check-types.cts'],
       },
       null,
       2,
