@@ -1,7 +1,23 @@
 {
   "name": "tool-shack",
   "version": "1.1.2",
-  "description": "Collection of usefull functions to ease work",
+  "description": "Collection of useful functions to ease work",
+  "keywords": [
+    "typescript",
+    "utilities",
+    "utils",
+    "dom",
+    "browser",
+    "storage",
+    "string",
+    "date",
+    "schedule",
+    "zero-dependencies"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@12.23.0",
   "author": {
     "name": "David Myška",
     "url": "https://www.davidmyska.com/"
@@ -68,12 +84,14 @@
   "scripts": {
     "build": "rslib build",
     "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "generate-docs": "node -e \"require('node:fs').rmSync('docs', { recursive: true, force: true })\" && typedoc --name \"Tool-Shack\" --readme README.md src/*/index.ts",
     "lint": "rslint .",
     "lint:fix": "rslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:pack": "node scripts/pack-smoke.mjs"
+    "test:pack": "node scripts/pack-smoke.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@rslib/core": "^1.1.0",
