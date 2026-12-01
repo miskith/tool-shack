@@ -22,29 +22,35 @@ import {
 
 describe('browser utilities', () => {
   describe('isTouchSupported', () => {
+    const originalMaxTouchPoints = Object.getOwnPropertyDescriptor(
+      Navigator.prototype,
+      'maxTouchPoints',
+    );
+
     afterEach(() => {
       Reflect.deleteProperty(window, 'ontouchstart');
-      Reflect.deleteProperty(window, 'DocumentTouch');
+      if (originalMaxTouchPoints) {
+        Object.defineProperty(navigator, 'maxTouchPoints', originalMaxTouchPoints);
+      } else {
+        Reflect.deleteProperty(navigator, 'maxTouchPoints');
+      }
     });
 
     it('returns true when ontouchstart is on window', () => {
       Object.defineProperty(window, 'ontouchstart', { configurable: true, value: null });
-      Reflect.deleteProperty(window, 'DocumentTouch');
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 0 });
       expect(isTouchSupported()).toBe(true);
     });
 
-    it('returns true when DocumentTouch exists and document is an instance of it', () => {
+    it('returns true when navigator.maxTouchPoints is greater than 0', () => {
       Reflect.deleteProperty(window, 'ontouchstart');
-      Object.defineProperty(window, 'DocumentTouch', {
-        configurable: true,
-        value: document.constructor,
-      });
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 });
       expect(isTouchSupported()).toBe(true);
     });
 
-    it('returns false when ontouchstart and DocumentTouch are missing', () => {
+    it('returns false when ontouchstart is missing and maxTouchPoints is 0', () => {
       Reflect.deleteProperty(window, 'ontouchstart');
-      Reflect.deleteProperty(window, 'DocumentTouch');
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 0 });
       expect(isTouchSupported()).toBe(false);
     });
   });
@@ -435,6 +441,63 @@ describe('browser utilities', () => {
       expect(detectOS()).toBe('unknown');
 
       setUserAgent(originalUserAgent);
+    });
+
+    it('detects iPadOS 13+ via maxTouchPoints and uses navigator.userAgentData.platform when present', () => {
+      const originalUserAgent = navigator.userAgent;
+      const originalMaxTouchPoints = Object.getOwnPropertyDescriptor(
+        Navigator.prototype,
+        'maxTouchPoints',
+      );
+
+      try {
+        Object.defineProperty(navigator, 'userAgent', {
+          value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 5,
+          configurable: true,
+        });
+        expect(detectOS()).toBe('ios');
+
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 0,
+          configurable: true,
+        });
+        expect(detectOS()).toBe('macos');
+
+        Object.defineProperty(navigator, 'userAgent', {
+          value: 'ReducedUA/1.0',
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'userAgentData', {
+          value: { platform: 'Windows' },
+          configurable: true,
+        });
+        expect(detectOS()).toBe('windows');
+
+        Object.defineProperty(navigator, 'userAgentData', {
+          value: { platform: 'macOS' },
+          configurable: true,
+        });
+        Object.defineProperty(navigator, 'maxTouchPoints', {
+          value: 5,
+          configurable: true,
+        });
+        expect(detectOS()).toBe('ios');
+      } finally {
+        Object.defineProperty(navigator, 'userAgent', {
+          value: originalUserAgent,
+          configurable: true,
+        });
+        if (originalMaxTouchPoints) {
+          Object.defineProperty(navigator, 'maxTouchPoints', originalMaxTouchPoints);
+        } else {
+          Reflect.deleteProperty(navigator, 'maxTouchPoints');
+        }
+        Reflect.deleteProperty(navigator, 'userAgentData');
+      }
     });
   });
 });
