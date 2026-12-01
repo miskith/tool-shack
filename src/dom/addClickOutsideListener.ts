@@ -10,9 +10,9 @@ export const addClickOutsideListener = (
   callback: (event?: Event) => void,
 ): (() => void) => {
   const handleClick = (event: Event): void => {
-    const target = event.target as HTMLElement;
+    const target = event.target;
 
-    if (!!target && !element.contains(target)) {
+    if (target instanceof Node && !element.contains(target)) {
       callback(event);
     }
   };

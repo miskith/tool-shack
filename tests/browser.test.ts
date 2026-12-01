@@ -218,22 +218,37 @@ describe('browser utilities', () => {
   });
 
   describe('downloadFile', () => {
-    it('creates object url and triggers link download with string and Blob', () => {
+    it('creates object url, triggers link download, and defers revocation for Safari/WebKit', () => {
+      vi.useFakeTimers();
       const createObjectURLMock = vi.fn().mockReturnValue('blob:test');
       const revokeObjectURLMock = vi.fn();
+      const originalCreate = globalThis.URL.createObjectURL;
+      const originalRevoke = globalThis.URL.revokeObjectURL;
       globalThis.URL.createObjectURL = createObjectURLMock;
       globalThis.URL.revokeObjectURL = revokeObjectURLMock;
 
       const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click');
 
-      downloadFile('test content', 'sample.txt');
-      expect(createObjectURLMock).toHaveBeenCalled();
-      expect(clickSpy).toHaveBeenCalled();
-      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:test');
+      try {
+        downloadFile('test content', 'sample.txt');
+        expect(createObjectURLMock).toHaveBeenCalled();
+        expect(clickSpy).toHaveBeenCalled();
+        expect(revokeObjectURLMock).not.toHaveBeenCalled();
 
-      const blob = new Blob(['blob content'], { type: 'application/pdf' });
-      downloadFile(blob, 'sample.pdf');
-      expect(createObjectURLMock).toHaveBeenCalledTimes(2);
+        vi.runAllTimers();
+        expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:test');
+
+        const blob = new Blob(['blob content'], { type: 'application/pdf' });
+        downloadFile(blob, 'sample.pdf');
+        expect(createObjectURLMock).toHaveBeenCalledTimes(2);
+        vi.runAllTimers();
+        expect(revokeObjectURLMock).toHaveBeenCalledTimes(2);
+      } finally {
+        clickSpy.mockRestore();
+        globalThis.URL.createObjectURL = originalCreate;
+        globalThis.URL.revokeObjectURL = originalRevoke;
+        vi.useRealTimers();
+      }
     });
   });
 
@@ -333,6 +348,60 @@ describe('browser utilities', () => {
       deleteCookie('café');
       deleteCookie('fo');
       deleteCookie('foo*');
+    });
+
+    it('returns raw value instead of throwing on malformed percent-encoded cookies', () => {
+      const cookieDescriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        get: () => 'broken=100%ZZ; valid=hello%20world',
+      });
+
+      try {
+        expect(getCookie('broken')).toBe('100%ZZ');
+        expect(getCookie('valid')).toBe('hello world');
+      } finally {
+        if (cookieDescriptor) {
+          Object.defineProperty(document, 'cookie', cookieDescriptor);
+        } else {
+          Reflect.deleteProperty(document, 'cookie');
+        }
+      }
+    });
+
+    it('supports maxAge and partitioned options and rejects attribute injection', () => {
+      const writtenCookies: string[] = [];
+      const cookieDescriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {
+        configurable: true,
+        get: () => '',
+        set: (value: string) => {
+          writtenCookies.push(value);
+        },
+      });
+
+      try {
+        setCookie('chips', '1', {
+          maxAge: 3600.9,
+          secure: true,
+          sameSite: 'None',
+          partitioned: true,
+        });
+        expect(writtenCookies[0]).toBe(
+          'chips=1; max-age=3600; path=/; secure; samesite=None; partitioned',
+        );
+
+        expect(() => setCookie('a', 'b', { path: '/; secure' })).toThrow(RangeError);
+        expect(() => setCookie('a', 'b', { path: '/\r\nSet-Cookie: x=1' })).toThrow(RangeError);
+        expect(() => setCookie('a', 'b', { domain: 'example.com; path=/' })).toThrow(RangeError);
+        expect(() => setCookie('a', 'b', { maxAge: Number.NaN })).toThrow(RangeError);
+      } finally {
+        if (cookieDescriptor) {
+          Object.defineProperty(document, 'cookie', cookieDescriptor);
+        } else {
+          Reflect.deleteProperty(document, 'cookie');
+        }
+      }
     });
   });
 

@@ -13,15 +13,17 @@ export const addAsyncEventListener = (
 ): (() => void) => {
   const removals: (() => void)[] = [];
 
-  for (const eventName in listeners) {
-    const functionList = (
-      listeners[eventName] instanceof Array ? listeners[eventName] : [listeners[eventName]]
-    ) as EventListener[];
+  for (const [eventName, rawListeners] of Object.entries(listeners)) {
+    if (!rawListeners) {
+      continue;
+    }
+
+    const functionList = Array.isArray(rawListeners) ? rawListeners : [rawListeners];
 
     functionList.forEach((listener: EventListener) => {
       const handleEvent = (event: Event): void => {
-        const target = event.target as HTMLElement;
-        if (!target) {
+        const target = event.target;
+        if (!(target instanceof Element)) {
           return;
         }
 

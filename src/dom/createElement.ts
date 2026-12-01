@@ -32,43 +32,57 @@ export function createElement(
   const element = document.createElement(tagName);
 
   if (props) {
-    const propsRecord = props as Record<string, unknown>;
-
-    for (const key in props) {
-      const value = propsRecord[key];
+    for (const [key, value] of Object.entries(props)) {
+      if (value === undefined) {
+        continue;
+      }
 
       if (key === 'role') {
-        element.setAttribute(key, value as string);
-      } else if (key === 'aria') {
-        for (const [ariaKey, ariaValue] of Object.entries(props.aria!)) {
-          element.setAttribute(`aria-${ariaKey}`, ariaValue as string);
+        if (value !== null) {
+          element.setAttribute(key, value as string);
         }
-      } else if (key === 'style') {
-        Object.assign(element.style, props.style);
-      } else if (key === 'children') {
-        const fragment = document.createDocumentFragment();
-        for (const child of props.children!) {
-          if (typeof child === 'string') {
-            fragment.appendChild(document.createTextNode(child));
-          } else {
-            fragment.appendChild(child);
+      } else if (key === 'aria') {
+        if (props.aria) {
+          for (const [ariaKey, ariaValue] of Object.entries(props.aria)) {
+            if (ariaValue !== undefined) {
+              element.setAttribute(`aria-${ariaKey}`, ariaValue as string);
+            }
           }
         }
-        element.appendChild(fragment);
+      } else if (key === 'style') {
+        if (props.style) {
+          Object.assign(element.style, props.style);
+        }
+      } else if (key === 'children') {
+        if (props.children) {
+          const fragment = document.createDocumentFragment();
+          for (const child of props.children) {
+            if (typeof child === 'string') {
+              fragment.appendChild(document.createTextNode(child));
+            } else {
+              fragment.appendChild(child);
+            }
+          }
+          element.appendChild(fragment);
+        }
       } else if (key === 'listeners') {
-        for (const eventName in props.listeners!) {
-          const functionList = (
-            props.listeners![eventName] instanceof Array
-              ? props.listeners![eventName]
-              : [props.listeners![eventName]]
-          ) as EventListenerOrEventListenerObject[];
+        if (props.listeners) {
+          for (const [eventName, rawListeners] of Object.entries(props.listeners)) {
+            if (!rawListeners) {
+              continue;
+            }
 
-          functionList.forEach((listener: EventListenerOrEventListenerObject) =>
-            element.addEventListener(eventName, listener),
-          );
+            const functionList = Array.isArray(rawListeners) ? rawListeners : [rawListeners];
+
+            functionList.forEach((listener: EventListenerOrEventListenerObject) =>
+              element.addEventListener(eventName, listener),
+            );
+          }
         }
       } else if (key === 'dataset') {
-        Object.assign(element.dataset, props.dataset);
+        if (props.dataset) {
+          Object.assign(element.dataset, props.dataset);
+        }
       } else {
         (element as unknown as Record<string, unknown>)[key] = value;
       }

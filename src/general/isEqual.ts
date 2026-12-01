@@ -22,11 +22,17 @@ export const isEqual = (a: unknown, b: unknown): boolean => {
     return false;
   }
 
-  if (a instanceof Date && b instanceof Date) {
-    return a.getTime() === b.getTime();
+  if (a instanceof Date || b instanceof Date) {
+    if (!(a instanceof Date) || !(b instanceof Date)) {
+      return false;
+    }
+    return Object.is(a.getTime(), b.getTime());
   }
 
-  if (a instanceof RegExp && b instanceof RegExp) {
+  if (a instanceof RegExp || b instanceof RegExp) {
+    if (!(a instanceof RegExp) || !(b instanceof RegExp)) {
+      return false;
+    }
     return a.toString() === b.toString();
   }
 

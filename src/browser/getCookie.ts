@@ -16,7 +16,12 @@ export const getCookie = (name: string): string | null => {
     }
 
     if (entry.slice(0, separatorIndex) === encodedName) {
-      return decodeURIComponent(entry.slice(separatorIndex + 1));
+      const rawValue = entry.slice(separatorIndex + 1);
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return rawValue;
+      }
     }
   }
 

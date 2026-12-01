@@ -12,7 +12,7 @@ export const pick = <T extends Record<string, unknown>, K extends keyof T>(
   const result = {} as Pick<T, K>;
 
   for (const key of keys) {
-    if (key in object) {
+    if (Object.hasOwn(object, key)) {
       result[key] = object[key];
     }
   }

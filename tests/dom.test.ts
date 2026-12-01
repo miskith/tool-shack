@@ -96,6 +96,39 @@ describe('dom utilities', () => {
       // @ts-expect-error -- disables is not a valid ARIA attribute suffix
       createElement('button', { aria: { disables: 'true' } });
     });
+
+    it('safely ignores undefined prop entries and inherited prototype properties', () => {
+      const inheritedClick = vi.fn();
+      const props = Object.assign(Object.create({ id: 'inherited-id' }) as object, {
+        role: undefined,
+        aria: undefined,
+        style: undefined,
+        children: undefined,
+        listeners: Object.assign(Object.create({ click: inheritedClick }) as object, {
+          focus: undefined,
+        }),
+        dataset: undefined,
+      });
+
+      const el = createElement('div', props);
+      expect(el.id).toBe('');
+      expect(el.getAttribute('role')).toBeNull();
+      el.click();
+      expect(inheritedClick).not.toHaveBeenCalled();
+
+      const nullProps = {
+        role: null,
+        aria: null,
+        style: null,
+        children: null,
+        listeners: null,
+        dataset: null,
+      } as unknown as Parameters<typeof createElement<'div'>>[1];
+      const nullEl = createElement('div', nullProps);
+      expect(nullEl.getAttribute('role')).toBeNull();
+      expect('aria' in nullEl).toBe(false);
+      expect('listeners' in nullEl).toBe(false);
+    });
   });
 
   describe('addEventListener', () => {
@@ -119,6 +152,22 @@ describe('dom utilities', () => {
       btn2.click();
       expect(clickSpy).toHaveBeenCalledTimes(2);
     });
+
+    it('ignores inherited prototype properties on listeners map', () => {
+      const el = document.createElement('button');
+      const inheritedSpy = vi.fn();
+      const ownSpy = vi.fn();
+      const listeners = Object.assign(Object.create({ click: inheritedSpy }) as object, {
+        focus: ownSpy,
+      }) as Record<string, EventListener>;
+
+      addEventListener(el, listeners);
+      el.click();
+      el.dispatchEvent(new Event('focus'));
+
+      expect(inheritedSpy).not.toHaveBeenCalled();
+      expect(ownSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('addClickOutsideListener', () => {
@@ -140,6 +189,11 @@ describe('dom utilities', () => {
       // Click outside
       outside.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       expect(callback).toHaveBeenCalledTimes(1);
+
+      // Non-Node target does not throw
+      const synthetic = new Event('click');
+      Object.defineProperty(synthetic, 'target', { value: window });
+      expect(() => document.dispatchEvent(synthetic)).not.toThrow();
 
       cleanup();
       cleanup();
@@ -190,6 +244,29 @@ describe('dom utilities', () => {
 
       cleanup();
       document.body.removeChild(parent);
+    });
+
+    it('safely ignores non-Element targets and inherited prototype listeners', () => {
+      const inheritedSpy = vi.fn();
+      const ownSpy = vi.fn();
+      const listeners = Object.assign(Object.create({ focus: inheritedSpy }) as object, {
+        click: ownSpy,
+      }) as Record<string, EventListener>;
+
+      const cleanup = addAsyncEventListener('.target', listeners);
+
+      const textNode = document.createTextNode('hello');
+      document.body.appendChild(textNode);
+      expect(() => {
+        textNode.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }).not.toThrow();
+
+      expect(ownSpy).not.toHaveBeenCalled();
+      expect(inheritedSpy).not.toHaveBeenCalled();
+
+      cleanup();
+      document.body.removeChild(textNode);
     });
   });
 

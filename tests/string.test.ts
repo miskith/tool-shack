@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   byteSize,
   camelCase,
@@ -68,6 +68,21 @@ describe('string utilities', () => {
       expect(escapeHTML('plain text')).toBe('plain text');
       expect(unescapeHTML('')).toBe('');
       expect(unescapeHTML('plain text')).toBe('plain text');
+    });
+
+    it('decodes named, decimal, and hex entities without double-decoding or DOM dependency', () => {
+      expect(unescapeHTML('&apos;&nbsp;&#39;&#x27;&#X27;')).toBe("'\u00A0'''");
+      expect(unescapeHTML('&#128640; &#x1F680;')).toBe('🚀 🚀');
+      expect(unescapeHTML('&amp;lt;script&amp;gt;')).toBe('&lt;script&gt;');
+      expect(unescapeHTML('&#999999999; &unknown;')).toBe('&#999999999; &unknown;');
+
+      const originalDocument = globalThis.document;
+      vi.stubGlobal('document', undefined);
+      try {
+        expect(unescapeHTML('&lt;tag&gt; &amp; &#x27;ok&#x27;')).toBe("<tag> & 'ok'");
+      } finally {
+        vi.stubGlobal('document', originalDocument);
+      }
     });
   });
 
@@ -285,6 +300,37 @@ describe('string utilities', () => {
       expect(longRandom).toHaveLength(500);
       const longCrypto = randomCryptoString(500);
       expect(longCrypto).toHaveLength(500);
+    });
+
+    it('returns empty string for non-positive lengths or empty charset in randomCryptoString', () => {
+      expect(randomCryptoString(-5)).toBe('');
+      expect(randomCryptoString(Number.NaN)).toBe('');
+      expect(randomCryptoString(Number.POSITIVE_INFINITY)).toBe('');
+      expect(randomCryptoString(10, '')).toBe('');
+    });
+
+    it('rejects out-of-range uint32 values to avoid modulo bias in randomCryptoString', () => {
+      // For charset length 3, 2^32 % 3 === 1, so maxValid === 0xFFFFFFFF (4294967295).
+      // Value 0xFFFFFFFF must be rejected and resampled.
+      let call = 0;
+      const spy = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+        const view = array as Uint32Array;
+        call++;
+        if (call === 1) {
+          view[0] = 0xffffffff; // rejected
+          view[1] = 1; // 'b'
+        } else {
+          view[0] = 2; // 'c'
+        }
+        return array;
+      });
+
+      try {
+        expect(randomCryptoString(2, 'abc')).toBe('bc');
+        expect(spy).toHaveBeenCalledTimes(2);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 

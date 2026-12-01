@@ -51,6 +51,15 @@ describe('dateTime utilities', () => {
       const iso = dateAsIso(date);
       expect(iso).toMatch(/^2026-01-15T14:30:45[+-]\d{2}:\d{2}$/);
     });
+
+    it('pads years shorter than 4 digits and throws on Invalid Date', () => {
+      const earlyDate = new Date(0);
+      earlyDate.setFullYear(42, 0, 5);
+      earlyDate.setHours(9, 8, 7, 0);
+      expect(dateAsIso(earlyDate)).toMatch(/^0042-01-05T09:08:07[+-]\d{2}:\d{2}$/);
+
+      expect(() => dateAsIso(new Date(Number.NaN))).toThrow(RangeError);
+    });
   });
 
   describe('isSameDay', () => {
@@ -69,6 +78,12 @@ describe('dateTime utilities', () => {
     it('handles string date and timestamp inputs', () => {
       expect(isSameDay('2026-06-15', '2026-06-15')).toBe(true);
       expect(isSameDay(new Date('2026-06-15').getTime(), '2026-06-15')).toBe(true);
+    });
+
+    it('returns false for invalid dates', () => {
+      expect(isSameDay(new Date(Number.NaN), new Date(Number.NaN))).toBe(false);
+      expect(isSameDay('not-a-date', 'not-a-date')).toBe(false);
+      expect(isSameDay(new Date('2026-06-15'), new Date(Number.NaN))).toBe(false);
     });
   });
 
